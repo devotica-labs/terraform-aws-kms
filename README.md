@@ -35,7 +35,7 @@ This module follows the Devotica module shape: Apache-2.0 licensed, validated in
 ```hcl
 module "kms" {
   source  = "devotica-labs/kms/aws"
-  version = "~> 0.1"
+  version = "~> 1.1"
 
   alias       = "my-app-data"
   description = "Symmetric SSE-KMS key for my-app data at rest."
