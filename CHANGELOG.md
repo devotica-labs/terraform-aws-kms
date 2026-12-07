@@ -8,6 +8,18 @@ Releases are cut automatically by `release-please` on merge to `main`,
 driven by Conventional Commit prefixes (`feat:` → minor, `fix:`/`docs:`/`chore:` → patch,
 `feat!:` or `BREAKING CHANGE:` footer → major).
 
+## [1.1.0](https://github.com/devotica-labs/terraform-aws-kms/compare/v0.1.1...v1.1.0) (2026-12-07)
+
+
+### Features
+
+* **kms:** enterprise-grade security hardening v1.1.0 ([c4c4f42](https://github.com/devotica-labs/terraform-aws-kms/commit/c4c4f422700b60104881e4cd484d55302993d69c))
+
+
+### Miscellaneous Chores
+
+* set release version ([d22c309](https://github.com/devotica-labs/terraform-aws-kms/commit/d22c3099177fbe4ffebee5f0c1c1df70043600b9))
+
 ## [1.1.0] - 2026-12-07
 
 ### Security (Kumar Abhinav review — Priority Fix)
