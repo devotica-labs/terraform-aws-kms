@@ -8,6 +8,43 @@ Releases are cut automatically by `release-please` on merge to `main`,
 driven by Conventional Commit prefixes (`feat:` → minor, `fix:`/`docs:`/`chore:` → patch,
 `feat!:` or `BREAKING CHANGE:` footer → major).
 
+## [1.1.0] - 2026-12-07
+
+### Security (Kumar Abhinav review — Priority Fix)
+- **ViaService bug fixed**: The `kms:ViaService` condition previously
+  used the global endpoint (e.g. `s3.amazonaws.com`), which AWS never
+  matches. The condition now builds the regional endpoint at plan time
+  using the provider's region from `data.aws_region.current` (e.g. `s3.ap-south-1.amazonaws.com`).
+  With the old value, all service-principal grants were silently dead.
+  `service_principals` now accepts a bare service name (`s3`), the global principal
+  (`s3.amazonaws.com`) or a regional principal (`logs.ap-south-1.amazonaws.com`); all
+  produce a single-region endpoint. New optional `service_principal_region_override`.
+- **kms:CreateGrant added**: Service principals now receive `kms:CreateGrant`
+  with a `kms:GrantIsForAWSResource = true` condition, required by EBS,
+  RDS, and S3 SSE-KMS for envelope key management. It is a separate policy statement:
+  conditions within a statement are ANDed, and `kms:GrantIsForAWSResource` exists only on
+  CreateGrant requests, so in the crypto statement it would block Encrypt/Decrypt.
+- **OPA policy**: Added `policies/kms.rego` enforcing deletion window,
+  key rotation (symmetric encryption keys — AWS does not rotate other key specs),
+  a no-disabled-at-creation rule, and required tags, with tests in `policies/kms_test.rego`.
+
+### Changed
+- Provider version constraint updated to `>= 6.44, < 7.0` (library standard).
+- Terraform version constraint updated to `>= 1.11.0`.
+- CI Terraform version raised to 1.11.4.
+- Tag merge order fixed: `ManagedBy` now reads `devotica-terraform` and
+  cannot be overridden by `var.tags`.
+- New output `service_principal_via_service_endpoints` shows the endpoint written into
+  the key policy for each service principal.
+
+### Tests
+- Added `tests/mocks/aws.tfmock.hcl` for offline unit testing.
+- Updated `mock_provider` to use mock source file.
+- Added tests: `module_tags_cannot_be_overridden`,
+  `service_principal_viaservice_builds_regional_endpoint`,
+  `viaservice_accepts_every_principal_form`, `viaservice_region_override`.
+- `tags_merged_with_defaults` updated for the new `ManagedBy` value.
+
 ## [0.1.1](https://github.com/devotica-labs/terraform-aws-kms/compare/v0.1.0...v0.1.1) (2026-06-17)
 
 

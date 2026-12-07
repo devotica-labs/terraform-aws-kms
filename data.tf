@@ -1,3 +1,7 @@
+# Region of the provider, used to build regional kms:ViaService endpoints. Resolved
+# from the provider configuration without an API call, so offline plans still work.
+data "aws_region" "current" {}
+
 data "aws_caller_identity" "current" {
   # Only call STS when the caller didn't pass an explicit account_id. Lets
   # offline plan workflows (CI examples-build, architecture-diagram render)
@@ -15,7 +19,8 @@ data "aws_partition" "current" {}
 #      orphaned. Always present.
 #   2. Key administrators — manage-only actions.
 #   3. Key users — crypto-op actions.
-#   4. Service principals — crypto-op actions gated by kms:ViaService.
+#   4. Service principals — crypto-op actions gated by kms:ViaService (regional
+#      endpoint), plus a separate kms:CreateGrant statement for AWS resources.
 #   5. Any additional_policy_statements the caller passes through.
 # ---------------------------------------------------------------------------
 
@@ -62,22 +67,53 @@ data "aws_iam_policy_document" "key" {
     }
   }
 
-  # 4. Service principals — gated by kms:ViaService for defense-in-depth
+  # 4a. Service principals — crypto operations, gated by kms:ViaService.
   dynamic "statement" {
-    for_each = var.service_principals
+    for_each = local.service_principal_grants
     content {
-      sid       = "AllowService_${replace(statement.value, ".", "_")}"
+      sid       = "AllowService_${replace(statement.key, ".", "_")}"
       effect    = "Allow"
       actions   = local.user_actions
       resources = ["*"]
       principals {
         type        = "Service"
-        identifiers = [statement.value]
+        identifiers = [statement.value.principal]
       }
       condition {
         test     = "StringEquals"
         variable = "kms:ViaService"
-        values   = [statement.value]
+        # kms:ViaService requires the REGIONAL endpoint, not the global one.
+        # "s3.amazonaws.com" never matches; "s3.ap-south-1.amazonaws.com" does.
+        values = [statement.value.via_service]
+      }
+    }
+  }
+
+  # 4b. Service principals — kms:CreateGrant for services that manage grants (EBS, RDS,
+  #     S3 SSE-KMS), limited to grants made on behalf of AWS resources. This is a separate
+  #     statement on purpose: conditions in one statement are ANDed, and
+  #     kms:GrantIsForAWSResource exists only on CreateGrant requests — in the crypto
+  #     statement above it would make every Encrypt/Decrypt fail.
+  dynamic "statement" {
+    for_each = local.service_principal_grants
+    content {
+      sid       = "AllowServiceGrants_${replace(statement.key, ".", "_")}"
+      effect    = "Allow"
+      actions   = ["kms:CreateGrant"]
+      resources = ["*"]
+      principals {
+        type        = "Service"
+        identifiers = [statement.value.principal]
+      }
+      condition {
+        test     = "StringEquals"
+        variable = "kms:ViaService"
+        values   = [statement.value.via_service]
+      }
+      condition {
+        test     = "Bool"
+        variable = "kms:GrantIsForAWSResource"
+        values   = ["true"]
       }
     }
   }

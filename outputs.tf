@@ -23,6 +23,11 @@ output "key_rotation_enabled" {
   value       = aws_kms_key.this.enable_key_rotation
 }
 
+output "service_principal_via_service_endpoints" {
+  description = "Map of each service_principals entry to the regional kms:ViaService endpoint written into the key policy (e.g. \"s3\" => \"s3.ap-south-1.amazonaws.com\")."
+  value       = { for sp, grant in local.service_principal_grants : sp => grant.via_service }
+}
+
 output "multi_region" {
   description = "Whether this key was created as a multi-region primary."
   value       = aws_kms_key.this.multi_region

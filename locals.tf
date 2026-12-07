@@ -1,8 +1,32 @@
 locals {
+  # Module-owned tags are merged last so var.tags cannot override them.
   common_tags = merge(
-    { ManagedBy = "terraform", Module = "terraform-aws-kms" },
-    var.tags
+    var.tags,
+    {
+      ManagedBy = "devotica-terraform"
+      Module    = "terraform-aws-kms"
+    }
   )
+
+  # Region used to build kms:ViaService endpoints (the provider's region by default).
+  service_region = coalesce(
+    var.service_principal_region_override,
+    data.aws_region.current.region
+  )
+
+  # Service principals, normalised. Callers may pass a bare service name ("s3"), the
+  # global principal ("s3.amazonaws.com") or a regional one ("logs.ap-south-1.amazonaws.com").
+  #   principal   — the Service principal identifier: what the caller passed when it is a
+  #                 full principal, otherwise "<service>.amazonaws.com"
+  #   via_service — the REGIONAL endpoint kms:ViaService matches: "<service>.<region>.amazonaws.com".
+  #                 The global form ("s3.amazonaws.com") never matches, which left the
+  #                 grant silently dead before v1.1.0.
+  service_principal_grants = {
+    for sp in var.service_principals : sp => {
+      principal   = endswith(sp, ".amazonaws.com") ? sp : "${split(".", sp)[0]}.amazonaws.com"
+      via_service = format("%s.%s.amazonaws.com", split(".", sp)[0], local.service_region)
+    }
+  }
 
   # Use var.account_id when provided; otherwise the data source (which is
   # only created when var.account_id is empty).

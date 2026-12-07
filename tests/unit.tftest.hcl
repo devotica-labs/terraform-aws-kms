@@ -1,24 +1,11 @@
 # Plan-only unit tests — no AWS credentials required.
 #
-# Uses mock_provider so the data sources (aws_caller_identity, aws_partition)
-# don't need to hit AWS.
+# Uses mock_provider so the data sources (aws_caller_identity, aws_region,
+# aws_partition, aws_iam_policy_document) don't need to hit AWS. Mock values live
+# in tests/mocks/aws.tfmock.hcl.
 
 mock_provider "aws" {
-  mock_data "aws_caller_identity" {
-    defaults = { account_id = "123456789012" }
-  }
-  mock_data "aws_partition" {
-    defaults = { partition = "aws" }
-  }
-  # aws_kms_key.policy requires a valid JSON string. The mock for
-  # aws_iam_policy_document defaults its .json to a placeholder, which the
-  # aws_kms_key validator rejects with "policy contains invalid JSON". So we
-  # override the data source with a minimal-but-valid policy.
-  mock_data "aws_iam_policy_document" {
-    defaults = {
-      json = "{\"Version\":\"2012-10-17\",\"Statement\":[]}"
-    }
-  }
+  source = "./tests/mocks"
 }
 
 variables {
@@ -87,7 +74,7 @@ run "multi_region_on_when_set" {
 run "tags_merged_with_defaults" {
   command = plan
   assert {
-    condition     = aws_kms_key.this.tags["ManagedBy"] == "terraform"
+    condition     = aws_kms_key.this.tags["ManagedBy"] == "devotica-terraform"
     error_message = "Module-default tag ManagedBy must be merged in."
   }
   assert {
@@ -104,5 +91,73 @@ run "minimum_policy_has_root_only" {
   assert {
     condition     = length(aws_kms_key.this.policy) > 0
     error_message = "Key policy JSON must be planned (non-empty)."
+  }
+}
+
+run "module_tags_cannot_be_overridden" {
+  command = plan
+  variables {
+    tags = {
+      ManagedBy = "attacker"
+      Module    = "attacker"
+      custom    = "my-value"
+    }
+  }
+  assert {
+    condition     = aws_kms_key.this.tags["ManagedBy"] == "devotica-terraform"
+    error_message = "ManagedBy tag must not be overridable by var.tags."
+  }
+  assert {
+    condition     = aws_kms_key.this.tags["Module"] == "terraform-aws-kms"
+    error_message = "Module tag must not be overridable by var.tags."
+  }
+  assert {
+    condition     = aws_kms_key.this.tags["custom"] == "my-value"
+    error_message = "Custom caller tags must pass through."
+  }
+}
+
+run "service_principal_viaservice_builds_regional_endpoint" {
+  command = plan
+  variables {
+    service_principals = ["s3"]
+  }
+  # The key policy JSON comes from a mocked data source, so the endpoint is asserted
+  # through the service_principal_via_service_endpoints output, which is built from the
+  # same local the policy statements use.
+  assert {
+    condition     = aws_kms_key.this.description != ""
+    error_message = "KMS key must be planned."
+  }
+  assert {
+    condition     = output.service_principal_via_service_endpoints["s3"] == "s3.ap-south-1.amazonaws.com"
+    error_message = "kms:ViaService must use the regional endpoint, not s3.amazonaws.com."
+  }
+}
+
+run "viaservice_accepts_every_principal_form" {
+  command = plan
+  variables {
+    service_principals = ["s3", "rds.amazonaws.com", "logs.ap-south-1.amazonaws.com"]
+  }
+  assert {
+    condition = output.service_principal_via_service_endpoints == {
+      "s3"                            = "s3.ap-south-1.amazonaws.com"
+      "rds.amazonaws.com"             = "rds.ap-south-1.amazonaws.com"
+      "logs.ap-south-1.amazonaws.com" = "logs.ap-south-1.amazonaws.com"
+    }
+    error_message = "Bare, global and regional forms must all produce a single-region endpoint (no doubled region)."
+  }
+}
+
+run "viaservice_region_override" {
+  command = plan
+  variables {
+    service_principals                = ["s3.amazonaws.com"]
+    service_principal_region_override = "ap-southeast-1"
+  }
+  assert {
+    condition     = output.service_principal_via_service_endpoints["s3.amazonaws.com"] == "s3.ap-southeast-1.amazonaws.com"
+    error_message = "service_principal_region_override must replace the provider region."
   }
 }

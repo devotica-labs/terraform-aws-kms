@@ -64,7 +64,8 @@ See [`examples/complete`](examples/complete/main.tf) for the full surface (multi
 - **`deletion_window_in_days`**: `30` — AWS's recommended production value. Adjust between 7 and 30.
 - **`customer_master_key_spec`**: `SYMMETRIC_DEFAULT` (covers SSE-KMS for S3 / EBS / RDS / Logs).
 - **Key policy minimum**: every key always grants `arn:aws:iam::<account>:root` full `kms:*`. AWS requires this to prevent the key being orphaned. Everything else is opt-in via `key_administrators`, `key_users`, `service_principals`.
-- **Tags**: every taggable resource (key + alias) gets `ManagedBy = "terraform"` and `Module = "terraform-aws-kms"` merged with `var.tags`.
+- **Tags**: every taggable resource (key + alias) gets `ManagedBy = "devotica-terraform"` and `Module = "terraform-aws-kms"`, merged after `var.tags` so callers cannot override them.
+- **Service principals**: each gets crypto actions gated by `kms:ViaService` on the service's **regional** endpoint (e.g. `s3.ap-south-1.amazonaws.com` — the global form never matches), plus a separate `kms:CreateGrant` statement limited by `kms:GrantIsForAWSResource`. Pass a bare name (`"s3"`), the global principal or a regional principal; the `service_principal_via_service_endpoints` output shows the endpoint used.
 
 ## Common usage patterns
 
@@ -218,24 +219,24 @@ module "kms" {
 ## Requirements
 
 | Name | Version |
-|------|---------|
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.6.0, < 2.0.0 |
-| <a name="requirement_aws"></a> [aws](#requirement\_aws) | ~> 6.44 |
+| ---- | ------- |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.11.0 |
+| <a name="requirement_aws"></a> [aws](#requirement\_aws) | >= 6.44, < 7.0 |
 ## Providers
 
 | Name | Version |
-|------|---------|
-| <a name="provider_aws"></a> [aws](#provider\_aws) | ~> 6.44 |
+| ---- | ------- |
+| <a name="provider_aws"></a> [aws](#provider\_aws) | 6.75.0 |
 ## Resources
 
 | Name | Type |
-|------|------|
+| ---- | ---- |
 | [aws_kms_alias.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kms_alias) | resource |
 | [aws_kms_key.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kms_key) | resource |
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_alias"></a> [alias](#input\_alias) | Alias for the KMS key (without the `alias/` prefix — the module adds it). E.g. "devotica-app-data". | `string` | n/a | yes |
 | <a name="input_account_id"></a> [account\_id](#input\_account\_id) | AWS account ID baked into the mandatory root statement of the key policy. Leave empty to auto-detect via the aws\_caller\_identity data source (needs live STS creds at plan time). Set explicitly for offline plan workflows (CI examples-build, architecture-diagram render) where STS isn't reachable. | `string` | `""` | no |
 | <a name="input_additional_policy_statements"></a> [additional\_policy\_statements](#input\_additional\_policy\_statements) | Escape hatch — list of additional IAM policy statement objects merged into the key policy. Use when you need a permission shape the variables above don't cover. | <pre>list(object({<br/>    sid           = optional(string)<br/>    effect        = optional(string, "Allow")<br/>    actions       = list(string)<br/>    not_actions   = optional(list(string), [])<br/>    resources     = optional(list(string), ["*"])<br/>    not_resources = optional(list(string), [])<br/>    principals = optional(list(object({<br/>      type        = string<br/>      identifiers = list(string)<br/>    })), [])<br/>    conditions = optional(list(object({<br/>      test     = string<br/>      variable = string<br/>      values   = list(string)<br/>    })), [])<br/>  }))</pre> | `[]` | no |
@@ -247,18 +248,20 @@ module "kms" {
 | <a name="input_key_usage"></a> [key\_usage](#input\_key\_usage) | Cryptographic operations the key supports. ENCRYPT\_DECRYPT covers SSE-KMS for S3/EBS/RDS/Logs; SIGN\_VERIFY is for digital signatures. | `string` | `"ENCRYPT_DECRYPT"` | no |
 | <a name="input_key_users"></a> [key\_users](#input\_key\_users) | List of IAM principal ARNs allowed to perform cryptographic operations (Encrypt, Decrypt, ReEncrypt*, GenerateDataKey*, DescribeKey) using the key. | `list(string)` | `[]` | no |
 | <a name="input_multi_region"></a> [multi\_region](#input\_multi\_region) | Create the key as a multi-region primary. Set true if you plan to replicate it to a DR region via a separate replica resource. Cannot be changed after key creation. | `bool` | `false` | no |
-| <a name="input_service_principals"></a> [service\_principals](#input\_service\_principals) | List of AWS service principal names that can use the key via the corresponding service. E.g. ["logs.ap-south-1.amazonaws.com"] for a CloudWatch Log Group, ["s3.amazonaws.com"] for an S3 bucket. Constrained by a kms:ViaService condition. | `list(string)` | `[]` | no |
+| <a name="input_service_principal_region_override"></a> [service\_principal\_region\_override](#input\_service\_principal\_region\_override) | AWS region to use when building kms:ViaService endpoint values.<br/>Defaults to the region of the provider running this module.<br/>Override only when the key is in a different region from the<br/>services that use it (unusual). | `string` | `null` | no |
+| <a name="input_service_principals"></a> [service\_principals](#input\_service\_principals) | List of AWS services that can use the key. Accepts a bare service name ("s3"), the global principal ("s3.amazonaws.com") or a regional one ("logs.ap-south-1.amazonaws.com"). Each grant is constrained by a kms:ViaService condition on the service's REGIONAL endpoint (e.g. "s3.ap-south-1.amazonaws.com") and includes kms:CreateGrant limited to AWS resources. | `list(string)` | `[]` | no |
 | <a name="input_tags"></a> [tags](#input\_tags) | Additional tags merged onto every taggable resource (the key and the alias). | `map(string)` | `{}` | no |
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_alias_arn"></a> [alias\_arn](#output\_alias\_arn) | ARN of the KMS alias. |
 | <a name="output_alias_name"></a> [alias\_name](#output\_alias\_name) | Fully-qualified alias name (with the leading "alias/" prefix). |
 | <a name="output_key_arn"></a> [key\_arn](#output\_key\_arn) | ARN of the KMS key. |
 | <a name="output_key_id"></a> [key\_id](#output\_key\_id) | ID of the KMS key. |
 | <a name="output_key_rotation_enabled"></a> [key\_rotation\_enabled](#output\_key\_rotation\_enabled) | Whether automatic annual key-material rotation is on. Always false for non-symmetric keys (AWS does not support rotation on those). |
 | <a name="output_multi_region"></a> [multi\_region](#output\_multi\_region) | Whether this key was created as a multi-region primary. |
+| <a name="output_service_principal_via_service_endpoints"></a> [service\_principal\_via\_service\_endpoints](#output\_service\_principal\_via\_service\_endpoints) | Map of each service\_principals entry to the regional kms:ViaService endpoint written into the key policy (e.g. "s3" => "s3.ap-south-1.amazonaws.com"). |
 <!-- END_TF_DOCS -->
 
 ## License

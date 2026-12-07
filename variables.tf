@@ -119,9 +119,28 @@ variable "key_users" {
 }
 
 variable "service_principals" {
-  description = "List of AWS service principal names that can use the key via the corresponding service. E.g. [\"logs.ap-south-1.amazonaws.com\"] for a CloudWatch Log Group, [\"s3.amazonaws.com\"] for an S3 bucket. Constrained by a kms:ViaService condition."
+  description = "List of AWS services that can use the key. Accepts a bare service name (\"s3\"), the global principal (\"s3.amazonaws.com\") or a regional one (\"logs.ap-south-1.amazonaws.com\"). Each grant is constrained by a kms:ViaService condition on the service's REGIONAL endpoint (e.g. \"s3.ap-south-1.amazonaws.com\") and includes kms:CreateGrant limited to AWS resources."
   type        = list(string)
   default     = []
+  validation {
+    condition     = alltrue([for sp in var.service_principals : can(regex("^[a-z0-9-]+(\\.[a-z0-9-]+)*$", sp))])
+    error_message = "service_principals entries must be service names or principals such as \"s3\", \"s3.amazonaws.com\" or \"logs.ap-south-1.amazonaws.com\"."
+  }
+}
+
+variable "service_principal_region_override" {
+  type        = string
+  description = <<-EOT
+    AWS region to use when building kms:ViaService endpoint values.
+    Defaults to the region of the provider running this module.
+    Override only when the key is in a different region from the
+    services that use it (unusual).
+  EOT
+  default     = null
+  validation {
+    condition     = var.service_principal_region_override == null || can(regex("^[a-z]{2}(-[a-z]+)+-[0-9]$", var.service_principal_region_override))
+    error_message = "service_principal_region_override must be an AWS region name such as ap-south-1, or null."
+  }
 }
 
 variable "additional_policy_statements" {
