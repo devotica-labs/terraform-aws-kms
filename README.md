@@ -238,24 +238,24 @@ module "kms" {
 ## Requirements
 
 | Name | Version |
-| ---- | ------- |
+|------|---------|
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.11.0 |
 | <a name="requirement_aws"></a> [aws](#requirement\_aws) | >= 6.44, < 7.0 |
 ## Providers
 
 | Name | Version |
-| ---- | ------- |
+|------|---------|
 | <a name="provider_aws"></a> [aws](#provider\_aws) | 6.75.0 |
 ## Resources
 
 | Name | Type |
-| ---- | ---- |
+|------|------|
 | [aws_kms_alias.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kms_alias) | resource |
 | [aws_kms_key.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kms_key) | resource |
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-| ---- | ----------- | ---- | ------- | :------: |
+|------|-------------|------|---------|:--------:|
 | <a name="input_alias"></a> [alias](#input\_alias) | Alias for the KMS key (without the `alias/` prefix — the module adds it). E.g. "example-app-data". | `string` | n/a | yes |
 | <a name="input_account_id"></a> [account\_id](#input\_account\_id) | AWS account ID baked into the mandatory root statement of the key policy. Leave empty to auto-detect via the aws\_caller\_identity data source (needs live STS creds at plan time). Set explicitly for offline plan workflows (CI examples-build, architecture-diagram render) where STS isn't reachable. | `string` | `""` | no |
 | <a name="input_additional_policy_statements"></a> [additional\_policy\_statements](#input\_additional\_policy\_statements) | Escape hatch — list of additional IAM policy statement objects merged into the key policy. Use when you need a permission shape the variables above don't cover. | <pre>list(object({<br/>    sid           = optional(string)<br/>    effect        = optional(string, "Allow")<br/>    actions       = list(string)<br/>    not_actions   = optional(list(string), [])<br/>    resources     = optional(list(string), ["*"])<br/>    not_resources = optional(list(string), [])<br/>    principals = optional(list(object({<br/>      type        = string<br/>      identifiers = list(string)<br/>    })), [])<br/>    conditions = optional(list(object({<br/>      test     = string<br/>      variable = string<br/>      values   = list(string)<br/>    })), [])<br/>  }))</pre> | `[]` | no |
@@ -273,7 +273,7 @@ module "kms" {
 ## Outputs
 
 | Name | Description |
-| ---- | ----------- |
+|------|-------------|
 | <a name="output_alias_arn"></a> [alias\_arn](#output\_alias\_arn) | ARN of the KMS alias. |
 | <a name="output_alias_name"></a> [alias\_name](#output\_alias\_name) | Fully-qualified alias name (with the leading "alias/" prefix). |
 | <a name="output_key_arn"></a> [key\_arn](#output\_key\_arn) | ARN of the KMS key. |
