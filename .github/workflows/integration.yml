@@ -6,6 +6,9 @@ on:
       confirm:
         description: "Type 'run' to create real AWS resources."
         required: true
+      aws_region:
+        description: "AWS region to run the test in."
+        required: true
 
 permissions:
   id-token: write
@@ -25,6 +28,6 @@ jobs:
       - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ vars.AWS_OIDC_ROLE_ARN }}
-          aws-region: ap-south-1
+          aws-region: ${{ inputs.aws_region }}
       - run: terraform init
       - run: terraform test -filter=tests/integration.tftest.hcl

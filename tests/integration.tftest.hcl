@@ -1,15 +1,17 @@
 # Integration tests — apply + assert + destroy.
 # Requires real AWS credentials. Triggered via workflow_dispatch on integration.yml.
-# Run manually: terraform test -filter=tests/integration.tftest.hcl
+# The region comes from the AWS_REGION environment variable.
+# Run manually: AWS_REGION=<region> terraform test -filter=tests/integration.tftest.hcl
 
-provider "aws" {
-  region = "ap-south-1"
-}
+provider "aws" {}
 
 variables {
   alias       = "integ-test-key"
   description = "Integration test key. Ephemeral — destroyed by terraform test."
-  tags        = { Environment = "integration-test", Ephemeral = "true" }
+  tags        = { Environment = "dev", Ephemeral = "true" }
+
+  # The key is ephemeral: use the module's minimum deletion window.
+  deletion_window_in_days = 14
 }
 
 run "apply_and_assert" {
