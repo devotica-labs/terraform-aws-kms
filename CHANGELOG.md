@@ -8,6 +8,30 @@ Releases are cut automatically by `release-please` on merge to `main`,
 driven by Conventional Commit prefixes (`feat:` → minor, `fix:`/`docs:`/`chore:` → patch,
 `feat!:` or `BREAKING CHANGE:` footer → major).
 
+## [0.2.0](https://github.com/devotica-labs/terraform-aws-kms/compare/v0.1.1...v0.2.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* key administrators can no longer call kms:CreateGrant (or any kms:Create* action other than kms:CreateAlias); grant it through additional_policy_statements if a principal really needs it. deletion_window_in_days below 14 now fails plan; set 14-30. tags must include Environment set to "dev", "stage" or "prod" ("production" becomes "prod", "example" becomes "dev"); a missing Environment tag fails plan.
+
+### Features
+
+* drop CreateGrant from key admins, 14-day deletion minimum, Environment tag ([b6e9fd3](https://github.com/devotica-labs/terraform-aws-kms/commit/b6e9fd31297e2e349b3e98ee0a1f551286c66b9f))
+* **kms:** enterprise-grade security hardening v1.1.0 ([c4c4f42](https://github.com/devotica-labs/terraform-aws-kms/commit/c4c4f422700b60104881e4cd484d55302993d69c))
+
+
+### Bug Fixes
+
+* make the KMS policy correct on real plan JSON; add the Environment rule ([84c906b](https://github.com/devotica-labs/terraform-aws-kms/commit/84c906b4606806378e6bb2d5a770a6805ea500f2))
+
+
+### Miscellaneous Chores
+
+* release as 0.2.0 ([96ea826](https://github.com/devotica-labs/terraform-aws-kms/commit/96ea82666800e0f5f1147561b9350e0c6cbe9b46))
+* release as 0.2.0 ([932b5e1](https://github.com/devotica-labs/terraform-aws-kms/commit/932b5e154f719199bcf92a74d4f8305ea273fed7))
+* set release version ([d22c309](https://github.com/devotica-labs/terraform-aws-kms/commit/d22c3099177fbe4ffebee5f0c1c1df70043600b9))
+
 ## [0.1.1](https://github.com/devotica-labs/terraform-aws-kms/compare/v0.1.0...v0.1.1) (2026-06-17)
 
 
