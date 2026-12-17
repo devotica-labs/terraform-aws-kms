@@ -13,7 +13,7 @@ variable "account_id" {
 }
 
 variable "alias" {
-  description = "Alias for the KMS key (without the `alias/` prefix — the module adds it). E.g. \"devotica-app-data\"."
+  description = "Alias for the KMS key (without the `alias/` prefix — the module adds it). E.g. \"example-app-data\"."
   type        = string
   validation {
     condition     = length(var.alias) >= 1 && length(var.alias) <= 256 && can(regex("^[a-zA-Z0-9/_-]+$", var.alias))

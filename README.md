@@ -42,11 +42,11 @@ module "kms" {
 
   # Most callers don't need to override anything else. The module:
   #  - enables annual key rotation (off-by-default for non-symmetric)
-  #  - sets a 30-day deletion window
+  #  - sets a 30-day deletion window (14 minimum)
   #  - grants only the account root in the policy until you specify users/admins
 
   tags = {
-    Environment = "production"
+    Environment = "prod" # required: dev, stage or prod
     Project     = "my-app"
     Owner       = "platform@example.com"
     CostCenter  = "PLATFORM"
@@ -61,11 +61,13 @@ See [`examples/complete`](examples/complete/main.tf) for the full surface (multi
 ## Defaults that matter
 
 - **`enable_key_rotation`**: `true` for symmetric ENCRYPT_DECRYPT keys (the only thing AWS supports rotation for). Coerced to `false` automatically for asymmetric or sign-verify keys.
-- **`deletion_window_in_days`**: `30` — AWS's recommended production value. Adjust between 7 and 30.
+- **`deletion_window_in_days`**: `30` — AWS's recommended production value. Adjust between 14 and 30; plan fails below 14 (AWS itself allows 7). The central policy pack (`06_stateful_protection.rego`) separately requires at least 7 for keys tagged `Environment = "prod"`.
 - **`customer_master_key_spec`**: `SYMMETRIC_DEFAULT` (covers SSE-KMS for S3 / EBS / RDS / Logs).
 - **Key policy minimum**: every key always grants `arn:aws:iam::<account>:root` full `kms:*`. AWS requires this to prevent the key being orphaned. Everything else is opt-in via `key_administrators`, `key_users`, `service_principals`.
-- **Tags**: every taggable resource (key + alias) gets `ManagedBy = "devotica-terraform"` and `Module = "terraform-aws-kms"`, merged after `var.tags` so callers cannot override them.
-- **Service principals**: each gets crypto actions gated by `kms:ViaService` on the service's **regional** endpoint (e.g. `s3.ap-south-1.amazonaws.com` — the global form never matches), plus a separate `kms:CreateGrant` statement limited by `kms:GrantIsForAWSResource`. Pass a bare name (`"s3"`), the global principal or a regional principal; the `service_principal_via_service_endpoints` output shows the endpoint used.
+- **Tags**: every taggable resource (key + alias) gets `ManagedBy = "devotica-terraform"` and `Module = "terraform-aws-kms"`, merged after `var.tags` so callers cannot override them. `tags` must include `Environment` set to `dev`, `stage` or `prod`; plan fails otherwise.
+- **Key administrators** (`key_administrators`): manage the key but do not use it. They get `kms:CreateAlias` but **not** `kms:CreateGrant` (the module lists actions explicitly instead of `kms:Create*`, because a grant can give any principal Encrypt/Decrypt). Be honest about the limit: administrators keep `kms:PutKeyPolicy` (via `kms:Put*`), so an administrator can still rewrite the key policy and grant themselves anything. The real control is an SCP or permissions boundary that restricts `kms:PutKeyPolicy`, plus a CloudTrail alert on `PutKeyPolicy`.
+- **IAM principal ARNs** (`key_administrators`, `key_users`): any AWS partition is accepted (`arn:aws:iam::`, `arn:aws-us-gov:iam::`, `arn:aws-cn:iam::`).
+- **Service principals**: each gets crypto actions gated by `kms:ViaService` on the service's **regional** endpoint (e.g. `s3.<region>.amazonaws.com` — the global form never matches), plus a separate `kms:CreateGrant` statement limited by `kms:GrantIsForAWSResource`. Pass a bare name (`"s3"`), the global principal or a regional principal; the `service_principal_via_service_endpoints` output shows the endpoint used.
 
 ## Common usage patterns
 
@@ -79,7 +81,7 @@ key_users          = [aws_iam_role.app.arn]
 **A key for a CloudWatch Log Group** — region-scoped service principal:
 
 ```hcl
-service_principals = ["logs.ap-south-1.amazonaws.com"]
+service_principals = ["logs.<region>.amazonaws.com"]
 ```
 
 **A key for RDS** — pass the RDS service plus the role that the app uses to call the DB:
@@ -88,6 +90,12 @@ service_principals = ["logs.ap-south-1.amazonaws.com"]
 service_principals = ["rds.amazonaws.com"]
 key_users          = [aws_iam_role.app.arn]
 ```
+
+## Upgrading (breaking changes)
+
+- Key administrators no longer get `kms:CreateGrant` (or any `kms:Create*` action other than `kms:CreateAlias`). If a principal really needs to create grants, add it explicitly through `additional_policy_statements`.
+- `deletion_window_in_days` must be 14-30; a value below 14 now fails plan.
+- Add `Environment = "dev"`, `"stage"` or `"prod"` to `tags` (`"production"` becomes `"prod"`, `"example"` becomes `"dev"`). A missing or other value fails plan.
 
 ## Governance
 
@@ -135,15 +143,15 @@ module "kms" {
   # Hardcoded for offline CI plan (the example skips STS via the provider's
   # skip_* flags). In a real deployment, drop this line and the module will
   # auto-detect via the aws_caller_identity data source.
-  account_id = "123456789012"
+  account_id = "111122223333"
 
   alias       = "my-app-data"
   description = "Symmetric SSE-KMS key for my-app data at rest."
 
   tags = {
-    Environment = "example"
+    Environment = "dev"
     Project     = "terraform-aws-kms"
-    Owner       = "platform@devotica.com"
+    Owner       = "platform@example.com"
     CostCenter  = "PLATFORM-OSS"
     ManagedBy   = "Terraform"
     Repo        = "https://github.com/devotica-labs/terraform-aws-kms"
@@ -179,21 +187,21 @@ module "kms" {
   # auto-detect via the aws_caller_identity data source.
   account_id = "111122223333"
 
-  alias       = "devotica-app-data"
-  description = "Multi-region SSE-KMS key for devotica-app data at rest. Used by S3, RDS, EBS, Secrets Manager."
+  alias       = "example-app-data"
+  description = "Multi-region SSE-KMS key for example-app data at rest. Used by S3, RDS, EBS, Secrets Manager."
 
   # Multi-region for cross-region DR (RBI data-durability mandate).
   multi_region = true
 
   # ── Administration: dedicated security team role can manage but not use ──
   key_administrators = [
-    "arn:aws:iam::111122223333:role/devotica-security-kms-admin",
+    "arn:aws:iam::111122223333:role/example-security-kms-admin",
   ]
 
   # ── Direct use: the app's task role can encrypt/decrypt ──
   key_users = [
-    "arn:aws:iam::111122223333:role/devotica-prod-ecs-task",
-    "arn:aws:iam::111122223333:role/devotica-prod-lambda-exec",
+    "arn:aws:iam::111122223333:role/example-prod-ecs-task",
+    "arn:aws:iam::111122223333:role/example-prod-lambda-exec",
   ]
 
   # ── AWS service principals — usage gated by kms:ViaService ──
@@ -206,9 +214,9 @@ module "kms" {
   # Defaults already include rotation enabled + 30-day deletion window.
 
   tags = {
-    Environment = "production"
+    Environment = "prod"
     Project     = "platform"
-    Owner       = "cloud-team@devotica.com"
+    Owner       = "cloud-team@example.com"
     CostCenter  = "PLATFORM"
     ManagedBy   = "Terraform"
     Repo        = "https://github.com/devotica-labs/terraform-aws-kms"
@@ -237,11 +245,11 @@ module "kms" {
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
-| <a name="input_alias"></a> [alias](#input\_alias) | Alias for the KMS key (without the `alias/` prefix — the module adds it). E.g. "devotica-app-data". | `string` | n/a | yes |
+| <a name="input_alias"></a> [alias](#input\_alias) | Alias for the KMS key (without the `alias/` prefix — the module adds it). E.g. "example-app-data". | `string` | n/a | yes |
 | <a name="input_account_id"></a> [account\_id](#input\_account\_id) | AWS account ID baked into the mandatory root statement of the key policy. Leave empty to auto-detect via the aws\_caller\_identity data source (needs live STS creds at plan time). Set explicitly for offline plan workflows (CI examples-build, architecture-diagram render) where STS isn't reachable. | `string` | `""` | no |
 | <a name="input_additional_policy_statements"></a> [additional\_policy\_statements](#input\_additional\_policy\_statements) | Escape hatch — list of additional IAM policy statement objects merged into the key policy. Use when you need a permission shape the variables above don't cover. | <pre>list(object({<br/>    sid           = optional(string)<br/>    effect        = optional(string, "Allow")<br/>    actions       = list(string)<br/>    not_actions   = optional(list(string), [])<br/>    resources     = optional(list(string), ["*"])<br/>    not_resources = optional(list(string), [])<br/>    principals = optional(list(object({<br/>      type        = string<br/>      identifiers = list(string)<br/>    })), [])<br/>    conditions = optional(list(object({<br/>      test     = string<br/>      variable = string<br/>      values   = list(string)<br/>    })), [])<br/>  }))</pre> | `[]` | no |
 | <a name="input_customer_master_key_spec"></a> [customer\_master\_key\_spec](#input\_customer\_master\_key\_spec) | Cryptographic key material spec. SYMMETRIC\_DEFAULT is the right answer for almost every SSE-KMS use case; the asymmetric specs are for digital signatures or key wrapping. | `string` | `"SYMMETRIC_DEFAULT"` | no |
-| <a name="input_deletion_window_in_days"></a> [deletion\_window\_in\_days](#input\_deletion\_window\_in\_days) | Days the key sits in PendingDeletion before AWS irreversibly deletes it. 7 minimum, 30 default (AWS recommends 30 for production). | `number` | `30` | no |
+| <a name="input_deletion_window_in_days"></a> [deletion\_window\_in\_days](#input\_deletion\_window\_in\_days) | Days the key sits in PendingDeletion before AWS irreversibly deletes it. 14 minimum (module policy; AWS allows 7), 30 maximum and default (AWS recommends 30 for production). | `number` | `30` | no |
 | <a name="input_description"></a> [description](#input\_description) | Free-text description for the key (max 8192 chars). | `string` | `""` | no |
 | <a name="input_enable_key_rotation"></a> [enable\_key\_rotation](#input\_enable\_key\_rotation) | Enable automatic annual key-material rotation. AWS rotates the backing key while the key ID stays the same. Required for CIS AWS Foundations 3.8 and RBI cyber-security guidance on key lifecycle. | `bool` | `true` | no |
 | <a name="input_key_administrators"></a> [key\_administrators](#input\_key\_administrators) | List of IAM principal ARNs allowed to administer the key (manage policy, schedule deletion, enable/disable rotation) but NOT use it for cryptographic operations. | `list(string)` | `[]` | no |
@@ -250,7 +258,7 @@ module "kms" {
 | <a name="input_multi_region"></a> [multi\_region](#input\_multi\_region) | Create the key as a multi-region primary. Set true if you plan to replicate it to a DR region via a separate replica resource. Cannot be changed after key creation. | `bool` | `false` | no |
 | <a name="input_service_principal_region_override"></a> [service\_principal\_region\_override](#input\_service\_principal\_region\_override) | AWS region to use when building kms:ViaService endpoint values.<br/>Defaults to the region of the provider running this module.<br/>Override only when the key is in a different region from the<br/>services that use it (unusual). | `string` | `null` | no |
 | <a name="input_service_principals"></a> [service\_principals](#input\_service\_principals) | List of AWS services that can use the key. Accepts a bare service name ("s3"), the global principal ("s3.amazonaws.com") or a regional one ("logs.ap-south-1.amazonaws.com"). Each grant is constrained by a kms:ViaService condition on the service's REGIONAL endpoint (e.g. "s3.ap-south-1.amazonaws.com") and includes kms:CreateGrant limited to AWS resources. | `list(string)` | `[]` | no |
-| <a name="input_tags"></a> [tags](#input\_tags) | Additional tags merged onto every taggable resource (the key and the alias). | `map(string)` | `{}` | no |
+| <a name="input_tags"></a> [tags](#input\_tags) | Additional tags merged onto every taggable resource (the key and the alias). Must include `Environment` set to `dev`, `stage` or `prod`. | `map(string)` | `{}` | no |
 ## Outputs
 
 | Name | Description |
