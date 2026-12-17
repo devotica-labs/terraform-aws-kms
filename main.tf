@@ -7,6 +7,7 @@
 # ---------------------------------------------------------------------------
 
 resource "aws_kms_key" "this" {
+  #checkov:skip=CKV_AWS_7:enable_key_rotation is a computed expression Checkov cannot resolve; it is true by default for symmetric keys (unit test rotation_enabled_by_default).
   description              = var.description
   key_usage                = var.key_usage
   customer_master_key_spec = var.customer_master_key_spec

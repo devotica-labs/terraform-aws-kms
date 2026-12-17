@@ -97,6 +97,17 @@ key_users          = [aws_iam_role.app.arn]
 - `deletion_window_in_days` must be 14-30; a value below 14 now fails plan.
 - Add `Environment = "dev"`, `"stage"` or `"prod"` to `tags` (`"production"` becomes `"prod"`, `"example"` becomes `"dev"`). A missing or other value fails plan.
 
+## Known Checkov findings
+
+Four Checkov checks are suppressed inline (`#checkov:skip=...` on `data.aws_iam_policy_document.key` in `data.tf` and on `aws_kms_key.this` in `main.tf`). The key policy and rotation are unchanged.
+
+| Check | Why it is accepted |
+|---|---|
+| `CKV_AWS_111` | In a key policy, `Resource *` means this key; Checkov evaluates it as an identity policy. |
+| `CKV_AWS_356` | In a key policy, `Resource *` means this key; Checkov evaluates it as an identity policy. |
+| `CKV_AWS_109` | AWS requires root `kms:*` on every key, or the key can be orphaned. Admin `kms:Put*` includes `PutKeyPolicy`; the control is an SCP or permissions boundary plus a CloudTrail alert on `PutKeyPolicy` (see "Key administrators" above). |
+| `CKV_AWS_7` | `enable_key_rotation` is a computed expression Checkov cannot resolve; it is true by default for symmetric keys (unit test `rotation_enabled_by_default`). |
+
 ## Governance
 
 - CI runs the central reusable workflow from `devotica-labs/terraform-shared-config`: fmt, validate, tflint, tfsec, gitleaks, terraform-docs, conftest against `devotica-labs/terraform-policies`, terraform test, checkov, examples build.

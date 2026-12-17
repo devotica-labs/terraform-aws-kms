@@ -25,6 +25,9 @@ data "aws_partition" "current" {}
 # ---------------------------------------------------------------------------
 
 data "aws_iam_policy_document" "key" {
+  #checkov:skip=CKV_AWS_111:In a key policy, Resource * means this key; Checkov evaluates it as an identity policy.
+  #checkov:skip=CKV_AWS_356:In a key policy, Resource * means this key; Checkov evaluates it as an identity policy.
+  #checkov:skip=CKV_AWS_109:AWS requires root kms:* on every key, or the key can be orphaned. Admin kms:Put* includes PutKeyPolicy; the control is an SCP or permissions boundary plus a CloudTrail alert on PutKeyPolicy (see README, Key administrators).
   # 1. Root — required
   statement {
     sid     = "EnableIAMUserPermissions"
