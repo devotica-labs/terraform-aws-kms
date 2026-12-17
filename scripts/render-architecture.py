@@ -63,7 +63,7 @@ def _service_icon(service_principal: str):
 
 
 def _short_principal(arn: str) -> str:
-    """arn:aws:iam::111122223333:role/devotica-prod-app → role/devotica-prod-app"""
+    """arn:aws:iam::111122223333:role/example-prod-app → role/example-prod-app"""
     if "::" not in arn:
         return arn
     tail = arn.split("::", 1)[1]

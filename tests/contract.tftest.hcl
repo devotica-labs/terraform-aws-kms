@@ -2,7 +2,7 @@
 
 mock_provider "aws" {
   mock_data "aws_caller_identity" {
-    defaults = { account_id = "123456789012" }
+    defaults = { account_id = "111122223333" }
   }
   mock_data "aws_partition" {
     defaults = { partition = "aws" }
@@ -16,6 +16,7 @@ mock_provider "aws" {
 
 variables {
   alias = "contract-test-key"
+  tags  = { Environment = "dev" }
 }
 
 run "key_resource_planned" {

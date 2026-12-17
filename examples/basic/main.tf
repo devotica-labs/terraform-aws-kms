@@ -31,15 +31,15 @@ module "kms" {
   # Hardcoded for offline CI plan (the example skips STS via the provider's
   # skip_* flags). In a real deployment, drop this line and the module will
   # auto-detect via the aws_caller_identity data source.
-  account_id = "123456789012"
+  account_id = "111122223333"
 
   alias       = "my-app-data"
   description = "Symmetric SSE-KMS key for my-app data at rest."
 
   tags = {
-    Environment = "example"
+    Environment = "dev"
     Project     = "terraform-aws-kms"
-    Owner       = "platform@devotica.com"
+    Owner       = "platform@example.com"
     CostCenter  = "PLATFORM-OSS"
     ManagedBy   = "Terraform"
     Repo        = "https://github.com/devotica-labs/terraform-aws-kms"

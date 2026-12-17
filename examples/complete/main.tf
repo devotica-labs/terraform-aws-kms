@@ -23,21 +23,21 @@ module "kms" {
   # auto-detect via the aws_caller_identity data source.
   account_id = "111122223333"
 
-  alias       = "devotica-app-data"
-  description = "Multi-region SSE-KMS key for devotica-app data at rest. Used by S3, RDS, EBS, Secrets Manager."
+  alias       = "example-app-data"
+  description = "Multi-region SSE-KMS key for example-app data at rest. Used by S3, RDS, EBS, Secrets Manager."
 
   # Multi-region for cross-region DR (RBI data-durability mandate).
   multi_region = true
 
   # ── Administration: dedicated security team role can manage but not use ──
   key_administrators = [
-    "arn:aws:iam::111122223333:role/devotica-security-kms-admin",
+    "arn:aws:iam::111122223333:role/example-security-kms-admin",
   ]
 
   # ── Direct use: the app's task role can encrypt/decrypt ──
   key_users = [
-    "arn:aws:iam::111122223333:role/devotica-prod-ecs-task",
-    "arn:aws:iam::111122223333:role/devotica-prod-lambda-exec",
+    "arn:aws:iam::111122223333:role/example-prod-ecs-task",
+    "arn:aws:iam::111122223333:role/example-prod-lambda-exec",
   ]
 
   # ── AWS service principals — usage gated by kms:ViaService ──
@@ -50,9 +50,9 @@ module "kms" {
   # Defaults already include rotation enabled + 30-day deletion window.
 
   tags = {
-    Environment = "production"
+    Environment = "prod"
     Project     = "platform"
-    Owner       = "cloud-team@devotica.com"
+    Owner       = "cloud-team@example.com"
     CostCenter  = "PLATFORM"
     ManagedBy   = "Terraform"
     Repo        = "https://github.com/devotica-labs/terraform-aws-kms"

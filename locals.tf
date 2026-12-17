@@ -36,9 +36,13 @@ locals {
   # variable surface accepts the bare name to keep callers honest about it.
   alias_full = "alias/${var.alias}"
 
-  # The key administrator action set — manage but not USE.
+  # The key administrator action set — manage but not USE. kms:CreateAlias is
+  # listed explicitly instead of kms:Create*, which would also grant
+  # kms:CreateGrant (a grant can give any principal Encrypt/Decrypt). Note that
+  # kms:Put* still includes kms:PutKeyPolicy, so an administrator can rewrite
+  # the key policy; see README "Key administrators".
   admin_actions = [
-    "kms:Create*",
+    "kms:CreateAlias",
     "kms:Describe*",
     "kms:Enable*",
     "kms:List*",
