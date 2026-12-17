@@ -37,7 +37,7 @@ module "kms" {
   description = "Symmetric SSE-KMS key for my-app data at rest."
 
   tags = {
-    Environment = "example"
+    Environment = "dev"
     Project     = "terraform-aws-kms"
     Owner       = "platform@devotica.com"
     CostCenter  = "PLATFORM-OSS"

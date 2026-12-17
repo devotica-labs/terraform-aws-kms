@@ -1,7 +1,7 @@
 # ---------------------------------------------------------------------------
 # KMS key — fintech-grade defaults:
 #   - Annual key-material rotation on
-#   - Deletion window 30 days
+#   - Deletion window 30 days (minimum 14)
 #   - Symmetric encrypt/decrypt
 #   - Multi-region opt-in
 # ---------------------------------------------------------------------------

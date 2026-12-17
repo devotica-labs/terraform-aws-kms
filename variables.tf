@@ -71,12 +71,12 @@ variable "enable_key_rotation" {
 # ---------------------------------------------------------------------------
 
 variable "deletion_window_in_days" {
-  description = "Days the key sits in PendingDeletion before AWS irreversibly deletes it. 7 minimum, 30 default (AWS recommends 30 for production)."
+  description = "Days the key sits in PendingDeletion before AWS irreversibly deletes it. 14 minimum (module policy; AWS allows 7), 30 maximum and default (AWS recommends 30 for production)."
   type        = number
   default     = 30
   validation {
-    condition     = var.deletion_window_in_days >= 7 && var.deletion_window_in_days <= 30
-    error_message = "deletion_window_in_days must be between 7 and 30."
+    condition     = var.deletion_window_in_days >= 14 && var.deletion_window_in_days <= 30
+    error_message = "deletion_window_in_days must be between 14 and 30 (14 is this module's minimum data-destruction safeguard). Set deletion_window_in_days to a value from 14 to 30."
   }
 }
 
@@ -103,8 +103,8 @@ variable "key_administrators" {
   type        = list(string)
   default     = []
   validation {
-    condition     = alltrue([for arn in var.key_administrators : can(regex("^arn:aws:iam::", arn))])
-    error_message = "key_administrators must be IAM principal ARNs (arn:aws:iam::...)."
+    condition     = alltrue([for arn in var.key_administrators : can(regex("^arn:aws[a-z-]*:iam::", arn))])
+    error_message = "key_administrators must be IAM principal ARNs (arn:<partition>:iam::<account-id>:...), e.g. arn:aws:iam::111122223333:role/example-kms-admin."
   }
 }
 
@@ -113,8 +113,8 @@ variable "key_users" {
   type        = list(string)
   default     = []
   validation {
-    condition     = alltrue([for arn in var.key_users : can(regex("^arn:aws:iam::", arn))])
-    error_message = "key_users must be IAM principal ARNs (arn:aws:iam::...)."
+    condition     = alltrue([for arn in var.key_users : can(regex("^arn:aws[a-z-]*:iam::", arn))])
+    error_message = "key_users must be IAM principal ARNs (arn:<partition>:iam::<account-id>:...), e.g. arn:aws:iam::111122223333:role/example-app-task."
   }
 }
 
@@ -170,7 +170,14 @@ variable "additional_policy_statements" {
 # ---------------------------------------------------------------------------
 
 variable "tags" {
-  description = "Additional tags merged onto every taggable resource (the key and the alias)."
+  description = "Additional tags merged onto every taggable resource (the key and the alias). Must include `Environment` set to `dev`, `stage` or `prod`."
   type        = map(string)
   default     = {}
+
+  validation {
+    # A missing tag looks up as null; coalesce turns it into a value that fails the
+    # check (contains() refuses a null argument outright).
+    condition     = contains(["dev", "stage", "prod"], coalesce(lookup(var.tags, "Environment", null), "<missing>"))
+    error_message = "tags must include Environment set to \"dev\", \"stage\" or \"prod\" (for example tags = { Environment = \"prod\" })."
+  }
 }

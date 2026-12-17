@@ -50,7 +50,7 @@ module "kms" {
   # Defaults already include rotation enabled + 30-day deletion window.
 
   tags = {
-    Environment = "production"
+    Environment = "prod"
     Project     = "platform"
     Owner       = "cloud-team@devotica.com"
     CostCenter  = "PLATFORM"
